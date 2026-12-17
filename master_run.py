@@ -1,4 +1,5 @@
-"""Master run - final manuscript figures + consolidated metrics (real Cortinas config)."""
+"""Master run (seed 42): FS sequence at the four campaigns (Fig. 3), correlated Monte Carlo
+envelope (Fig. 4) and consolidated metrics (master_metrics.json). Measured Cortinas configuration."""
 import numpy as np, json
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from sklearn.preprocessing import PolynomialFeatures
@@ -21,9 +22,9 @@ def cross(fs):
     t0,t1,f0,f1=t[i-1],t[i],fs[i-1],fs[i]
     return t0+(1-f0)*(t1-t0)/(f1-f0) if f1!=f0 else t1
 
-plt.rcParams.update({"figure.dpi":150,"font.size":9})
+plt.rcParams.update({"figure.dpi":150,"savefig.dpi":300,"font.size":9})
 
-# ---------- FIG 2: measured four-campaign FS sequence ----------
+# ---------- Fig. 3: measured four-campaign FS sequence ----------
 yrs=[2017,2021,2023,2025]
 fs_meas=[FS(c,p,GAMMA,13,30,0.0) for c,p in [(18.5,30.8),(12.1,21.3),(16.3,23.1),(17.2,26.1)]]
 fs_pub=[1.216,0.906,1.155,1.198]
@@ -32,12 +33,12 @@ ax.plot(yrs,fs_meas,"o-",color="#1f3b73",lw=2,label="Infinite-slope engine (meas
 ax.plot(yrs,fs_pub,"s--",color="#888",lw=1.5,label="Published detailed LEM (Spencer, static)")
 ax.axhline(1.0,ls="--",color="red",lw=1)
 ax.axvline(2021.6,color="red",alpha=0.35,lw=6)
-ax.text(2021.65,1.32,"documented failure\n(Aug 2021)",color="red",fontsize=8)
+ax.text(2021.75,1.08,"documented failure\n(Aug 2021)",color="red",fontsize=8)
 ax.set_xlabel("Year");ax.set_ylabel("Factor of Safety (static)")
-ax.set_title("Measured strength sequence: engine vs published detailed analysis")
+
 ax.legend(fontsize=8);fig.tight_layout();fig.savefig("fig_realcase.png");plt.close()
 
-# ---------- FIG 3: FS(t) trajectories + uncertainty envelope (correlated MC) ----------
+# ---------- Fig. 4: FS(t) trajectories + uncertainty envelope (correlated MC) ----------
 rng=np.random.default_rng(42)
 cov=[[9,-0.62*3*2.5],[-0.62*3*2.5,6.25]]
 s=rng.multivariate_normal([C0,PHI0],cov,1000)
@@ -52,19 +53,8 @@ ax.plot(2017+t,p50,color="#1f3b73",lw=2,label="median")
 for i in range(0,1000,100): ax.plot(2017+t,FSmat[i],color="#1f3b73",alpha=.12,lw=.7)
 ax.axhline(1.0,ls="--",color="red");ax.axvline(2021.6,color="red",alpha=.35,lw=6)
 ax.set_xlabel("Year");ax.set_ylabel("FS(t)")
-ax.set_title("Projected FS trajectories under correlated parameter uncertainty")
-ax.legend(fontsize=8);fig.tight_layout();fig.savefig("fig_envelopes.png");plt.close()
 
-# ---------- FIG 5: Sobol bar chart (values from SALib run, seeded) ----------
-names=["phi'0","beta","c'0","z","gamma","alpha"]
-S1=[0.189,0.137,0.055,0.029,0.008,0.003]; ST=[0.922,0.609,0.376,0.223,0.035,0.001]
-fig,ax=plt.subplots(figsize=(6.8,3.6))
-y=np.arange(len(names))
-ax.barh(y+0.2,ST,height=.38,color="#1f3b73",label="Total-order ST")
-ax.barh(y-0.2,S1,height=.38,color="#97b7e0",label="First-order S1")
-ax.set_yticks(y);ax.set_yticklabels(names);ax.invert_yaxis()
-ax.set_xlabel("Sobol index");ax.set_title("Global sensitivity of projected time-to-critical (Saltelli, n=512)")
-ax.legend(fontsize=8);fig.tight_layout();fig.savefig("fig_sobol.png");plt.close()
+ax.legend(fontsize=8);fig.tight_layout();fig.savefig("fig_envelopes.png");plt.close()
 
 # ---------- consolidated metrics ----------
 M={
@@ -87,4 +77,4 @@ M={
 }
 json.dump(M,open("master_metrics.json","w"),indent=1)
 print("MC critical-window (years):",M["mc"]["p5_year"],"-",M["mc"]["p95_year"],"| mean",M["mc"]["mean_year"],"| valid",M["mc"]["valid"])
-print("Figures: fig_realcase.png, fig_envelopes.png, fig_sobol.png | metrics: master_metrics.json")
+print("Figures: fig_realcase.png, fig_envelopes.png | metrics: master_metrics.json")

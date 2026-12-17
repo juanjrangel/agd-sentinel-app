@@ -1,6 +1,8 @@
 """
-Additional analyses for missing reviewer points (R1-3,9b,11b,12,13,15,19)
-Real Cortinas configuration. Seed = 11.
+Internal-verification analyses (measured Cortinas configuration). Seed = 11.
+  rho sensitivity; surrogate error in the critical region; fitted coefficients and
+  physical-consistency checks; monotonicity check; prediction-interval coverage;
+  computational cost; partial dependence (Fig. 10).
 """
 import numpy as np, time
 np.random.seed(11)
@@ -27,8 +29,8 @@ def cross(fs):
 fs0=traj(C0,PHI0,GAMMA,13,30); Ttrue=cross(fs0)
 pf2=PolynomialFeatures(2)
 
-# ---- R1-9b: rho sensitivity ----
-print("[R1-9b] SENSITIVITY TO rho (-0.3 .. -0.8), N=1000 each")
+# ---- rho sensitivity ----
+print("SENSITIVITY TO rho (-0.3 .. -0.8), N=1000 each")
 print(f"{'rho':>6}{'mean t*':>9}{'std t*':>8}")
 for rho in [-0.3,-0.5,-0.62,-0.8]:
     rng=np.random.default_rng(11)
@@ -39,8 +41,8 @@ for rho in [-0.3,-0.5,-0.62,-0.8]:
     Ts=[x for x in Ts if x is not None]
     print(f"{rho:>6}{np.mean(Ts):>9.3f}{np.std(Ts):>8.3f}")
 
-# ---- R1-12: local error in critical region FS in [0.9,1.1] ----
-print("\n[R1-12] LOCAL SURROGATE ERROR IN CRITICAL REGION (FS in [0.9,1.1]) vs GLOBAL")
+# ---- local error in critical region FS in [0.9,1.1] ----
+print("\nLOCAL SURROGATE ERROR IN CRITICAL REGION (FS in [0.9,1.1]) vs GLOBAL")
 ge,le=[],[]
 for r in range(200):
     np.random.seed(100+r)
@@ -52,8 +54,8 @@ for r in range(200):
     le.append(np.sqrt(np.mean((yh[msk]-fs0[msk])**2)))
 print(f"  global RMSE = {np.mean(ge):.4f} FS units;  critical-region RMSE = {np.mean(le):.4f} FS units")
 
-# ---- R1-13: actual coefficients + physical consistency ----
-print("\n[R1-13] FITTED QUADRATIC COEFFICIENTS (sigma=0.05, one representative fit)")
+# ---- actual coefficients + physical consistency ----
+print("\nFITTED QUADRATIC COEFFICIENTS (sigma=0.05, one representative fit)")
 np.random.seed(5)
 yo=fs0+np.random.normal(0,0.05,len(t))
 m=LinearRegression().fit(pf2.fit_transform(X),yo)
@@ -62,8 +64,8 @@ print(f"  FS(t) = {b0:.4f} + ({b1:.4f})t + ({b2:.5f})t^2")
 print(f"  physical checks: beta1<0 (declining) -> {b1<0}; |beta2| small (near-linear decay) -> {abs(b2)<0.01}")
 print(f"  dFS/dt at t in [0,12]: from {b1:.4f} to {b1+2*b2*12:.4f} -> monotonic decreasing: {(b1+2*b2*12)<0}")
 
-# ---- R1-3: monotonicity violation frequency across noisy fits ----
-print("\n[R1-3] MONOTONICITY CHECK (fraction of noisy fits with dFS/dt>0 anywhere in domain)")
+# ---- monotonicity violation frequency across noisy fits ----
+print("\nMONOTONICITY CHECK (fraction of noisy fits with dFS/dt>0 anywhere in domain)")
 viol=0
 for r in range(500):
     np.random.seed(2000+r)
@@ -73,8 +75,8 @@ for r in range(500):
     if np.any(d>0):viol+=1
 print(f"  violations: {viol}/500 = {viol/5:.1f}%  (quadratic on this smooth decay)")
 
-# ---- R1-15: prediction-interval coverage ----
-print("\n[R1-15] PREDICTION-INTERVAL COVERAGE (nominal 90%, noise-driven crossing distribution)")
+# ---- prediction-interval coverage ----
+print("\nPREDICTION-INTERVAL COVERAGE (nominal 90%, noise-driven crossing distribution)")
 # For 200 'worlds': generate noisy obs, fit, get crossing; build PI from bootstrap of residual noise
 hits=0;trials=200
 for w in range(trials):
@@ -92,8 +94,8 @@ for w in range(trials):
     if lo<=Ttrue<=hi:hits+=1
 print(f"  empirical coverage of 90% PI: {hits/trials*100:.1f}%  ({hits}/{trials})")
 
-# ---- R1-19: timings ----
-print("\n[R1-19] COMPUTATIONAL COST (this hardware, single core)")
+# ---- timings ----
+print("\nCOMPUTATIONAL COST (this hardware, single core)")
 t0=time.perf_counter()
 for _ in range(10000): FS(18.5,30.8,GAMMA,13,30,KH)
 t_lem=(time.perf_counter()-t0)/10000
@@ -109,8 +111,8 @@ print(f"  single LEM evaluation : {t_lem*1e6:.1f} microseconds")
 print(f"  polynomial fit (144 pts): {t_fit*1e3:.2f} ms")
 print(f"  full 1000-run Monte Carlo: {t_mc:.2f} s")
 
-# ---- R1-11b: partial dependence (marginal shapes) ----
-print("\n[R1-11b] PARTIAL DEPENDENCE OF t* (mean over 300 random co-samples)")
+# ---- partial dependence (marginal shapes) ----
+print("\nPARTIAL DEPENDENCE OF t* (mean over 300 random co-samples)")
 rng=np.random.default_rng(7)
 def pd_curve(var,grid):
     out=[]
@@ -127,13 +129,12 @@ def pd_curve(var,grid):
         out.append(np.mean(Ts))
     return out
 import matplotlib;matplotlib.use("Agg");import matplotlib.pyplot as plt
-plt.rcParams.update({"figure.dpi":140,"font.size":8})
+plt.rcParams.update({"figure.dpi":150,"savefig.dpi":300,"font.size":8})
 fig,axs=plt.subplots(1,4,figsize=(11,2.8))
 grids={'c0':np.linspace(12,25,7),'phi0':np.linspace(24,38,7),'z':np.linspace(8,16,7),'beta':np.linspace(26,34,7)}
 labels={'c0':"c'0 (kPa)",'phi0':"phi'0 (deg)",'z':"z (m)",'beta':"beta (deg)"}
 for ax,(k,g) in zip(axs,grids.items()):
     ax.plot(g,pd_curve(k,g),"o-",color="#1f3b73")
     ax.set_xlabel(labels[k]);ax.set_ylabel("mean t* (yr)")
-fig.suptitle("Partial dependence of projected time-to-critical")
 fig.tight_layout();fig.savefig("figPDP.png");plt.close()
 print("  figure written: figPDP.png")

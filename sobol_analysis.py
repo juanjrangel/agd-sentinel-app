@@ -1,15 +1,11 @@
 """
-Resubmission analyses (RINENG) - addresses R4's two technical points:
-  A) Global sensitivity VALID FOR CORRELATED INPUTS: Sobol indices computed in the
-     independent (Rosenblatt-transformed) space. The correlated pair (c0, phi0) with
-     rho = -0.62 is generated from independent standard uniforms (u1 -> c0;
-     u2 -> phi0 | c0 via the conditional Gaussian). Indices are reported for the
-     independent drivers, and BOTH degradation rates (alpha, delta) are included.
-     Reference approach: Mara & Tarantola (2012), Rosenblatt-based Sobol for
-     dependent inputs.
-  B) Statistical justification of the rate-uncertainty band: propagation of the
-     measured strength-test uncertainty into the field-implied rates.
-Seed = 7 (documented).
+Global sensitivity valid for correlated inputs, and rate-band propagation. Seed = 7.
+  A) Sobol indices computed in the independent (Rosenblatt-transformed) space: the
+     correlated pair (c0, phi0), rho = -0.62, is generated from independent standard
+     uniforms (u1 -> c0; u2 -> phi0 | c0 via the conditional Gaussian). Both degradation
+     rates (alpha, delta) are included. Approach: Mara & Tarantola (2012).     (Fig. 9)
+  A2) Same analysis with the inverse ordering (phi0 first, c0 | phi0).
+  B) Propagation of representative direct-shear repeatability into the two-point rates.
 """
 import numpy as np
 np.random.seed(7)
@@ -82,9 +78,11 @@ Sr=sobol.analyze(problem,Yr,calc_second_order=False,print_to_console=False)
 i_beta=4; i_delta=6
 print(f"[A2] REVERSE ORDER (phi first): beta ST={Sr['ST'][i_beta]:.3f} (fwd {Si['ST'][i_beta]:.3f}); delta ST={Sr['ST'][i_delta]:.3f} (fwd {Si['ST'][i_delta]:.3f})")
 print(f"     max |dST| over non-strength inputs = {max(abs(Sr['ST'][j]-Si['ST'][j]) for j in [2,3,4,5,6]):.3f}")
+print(f"     strength block: forward  ST(c0)={Si['ST'][0]:.3f}, ST(phi0|c0)={Si['ST'][1]:.3f}, sum={Si['ST'][0]+Si['ST'][1]:.3f}")
+print(f"                     inverse  ST(phi0)={Sr['ST'][0]:.3f}, ST(c0|phi0)={Sr['ST'][1]:.3f}, sum={Sr['ST'][0]+Sr['ST'][1]:.3f}")
 
 # ---- B) Rate-band justification by uncertainty propagation ----
-print("\n[B] STATISTICAL JUSTIFICATION OF THE RATE BAND")
+print("\n[B] MEASUREMENT-INFORMED RATE BAND (propagated test repeatability)")
 # Direct-shear repeatability for CD tests on fine soils (per-campaign measurement sd)
 sc_test, sp_test = 2.0, 1.5   # kPa, deg (typical CD direct-shear repeatability)
 sa = np.sqrt(2)*sc_test/4.0   # alpha=(c17-c21)/4
@@ -97,7 +95,7 @@ print(f"     a conservative (>1 sigma) coverage of propagated measurement uncert
 
 # figure: Sobol bar chart (new, correlation-valid, includes delta)
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-plt.rcParams.update({"figure.dpi":150,"font.size":9})
+plt.rcParams.update({"figure.dpi":150,"savefig.dpi":300,"font.size":9})
 fig,ax=plt.subplots(figsize=(6.8,3.9))
 names=[problem['names'][i] for i in order]
 S1=[Si['S1'][i] for i in order]; ST=[Si['ST'][i] for i in order]
@@ -106,6 +104,6 @@ ax.barh(y+0.2,ST,height=.38,color="#1f3b73",label="Total-order ST")
 ax.barh(y-0.2,np.maximum(S1,0),height=.38,color="#97b7e0",label="First-order S1")
 ax.set_yticks(y);ax.set_yticklabels(names,fontsize=8);ax.invert_yaxis()
 ax.set_xlabel("Sobol index")
-ax.set_title("Correlation-valid global sensitivity (Rosenblatt space; both rates included)")
+
 ax.legend(fontsize=8);fig.tight_layout();fig.savefig("fig_sobol.png");plt.close()
 print("\nfig_sobol.png regenerated (correlation-valid, 7 inputs incl. alpha & delta)")

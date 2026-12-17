@@ -1,18 +1,14 @@
 """
-Reviewer-requested analyses for AGD-Sentinel revision (RINENG-D-26-12658)
-=========================================================================
-Runs with the REAL Cortinas configuration:
-  - measured strength (Bulletin 2026, Table 4): 2017 c=18.5,phi=30.8 -> 2021 c=12.1,phi=21.3
-  - geometry ranges centered on author's values: z ~ 13 m, beta ~ 30 deg
-  - documented failure: August 2021
-
+Sensitivity and verification analyses (measured Cortinas configuration). Seed = 7.
+  - measured strength (Buenahora et al. 2026a, Table 4): 2017 c=18.5, phi=30.8 -> 2021 c=12.1, phi=21.3
+  - reference geometry z = 13 m, beta = 30 deg; documented failure: August 2021
 Analyses:
-  A) R1-6 : sensitivity to observation noise sigma in [0.01, 0.20]
-  B) R1-7 : baseline comparison (poly n=2/3 vs linear, exponential, moving average)
-  C) R1-8 : Monte Carlo convergence with N
-  D) R4   : global sensitivity via Sobol indices (SALib if available, else variance-based)
-  E) R4   : sensitivity of projected critical year to degradation rates (alpha, delta)
-Every number printed is a real output of this run. Seed = 7.
+  A) sensitivity to the observation-noise level sigma in [0.01, 0.20]      (Fig. 7)
+  B) baseline comparison: polynomial n=2/3 vs linear, exponential, moving average (Table 2)
+  C) Monte Carlo convergence with N                                         (Fig. 8)
+  D) sensitivity of the projected critical year to the degradation rates    (Fig. 5)
+The global (Sobol) sensitivity analysis is in sobol_analysis.py.
+Every number printed is a real output of this run.
 """
 import numpy as np
 np.random.seed(7)
@@ -59,7 +55,7 @@ print(f"Deterministic crossing from 2017 state: t = {T_true:.2f} yr -> year {201
 print(f"(Documented failure: Aug 2021 = 2021.6)")
 print("="*66)
 
-# ============ A) Noise sensitivity (R1-6) ============
+# ============ A) Noise sensitivity  ============
 print("\n[A] OBSERVATION-NOISE SENSITIVITY (sigma 0.01-0.20)")
 print(f"{'sigma':>7}{'best n':>8}{'CV-RMSE':>10}{'res std (yr)':>14}")
 kf=KFold(5,shuffle=True,random_state=7)
@@ -88,7 +84,7 @@ for sig in [0.01,0.02,0.05,0.10,0.15,0.20]:
     noise_rows.append((sig,best,min(rmses),np.std(res)))
     print(f"{sig:>7}{best:>8}{min(rmses):>10.4f}{np.std(res):>14.3f}")
 
-# ============ B) Baselines (R1-7) ============
+# ============ B) Baselines  ============
 print("\n[B] BASELINE COMPARISON (crossing-time error vs truth, 100 noisy reps, sigma=0.05)")
 def fit_poly(yo,n):
     pf=PolynomialFeatures(n); m=LinearRegression().fit(pf.fit_transform(X),yo)
@@ -121,7 +117,7 @@ for name,fn in methods.items():
         errs.append(abs(Tp-T_true))
     print(f"{name:>20}{np.mean(errs):>10.3f}{np.std(errs):>10.3f}{fails:>7}")
 
-# ============ C) Monte Carlo convergence (R1-8) ============
+# ============ C) Monte Carlo convergence  ============
 print("\n[C] MONTE CARLO CONVERGENCE (mean & std of projected year vs N)")
 def run_mc(N,seed):
     rng=np.random.default_rng(seed)
@@ -144,71 +140,41 @@ for N in [100,250,500,750,1000,2000]:
     print(f"{N:>6}{np.mean(means):>14.3f}{np.std(means):>10.4f}{v:>7}")
 print("  -> run-to-run std of the mean stabilizes; N=1000 is adequate (MC-SE < 0.05 yr)")
 
-# ============ D) Sobol global sensitivity (R4) ============
-print("\n[D] GLOBAL SENSITIVITY - Sobol first-order indices (Saltelli sampling)")
-try:
-    from SALib.sample import saltelli
-    from SALib.analyze import sobol as sobol_an
-    have_salib=True
-except Exception:
-    have_salib=False
-problem={'num_vars':6,'names':['c0','phi0','gamma','z','beta','alpha'],
-         'bounds':[[12,25],[24,38],[18.5,21],[8,16],[26,34],[0.8,2.4]]}
-if have_salib:
-    Xs=saltelli.sample(problem,512,calc_second_order=False)
-    Y=np.array([ (crossing(trajectory(x[0],x[1],x[2],x[3],x[4],KH,x[5],DELTA_REAL)) or T_MAX) for x in Xs])
-    Si=sobol_an.analyze(problem,Y,calc_second_order=False,print_to_console=False)
-    order=np.argsort(Si['S1'])[::-1]
-    for i in order:
-        print(f"  {problem['names'][i]:>6}: S1={Si['S1'][i]:.3f}  ST={Si['ST'][i]:.3f}")
-else:
-    print("  SALib not available -> variance-based one-at-a-time approximation")
-    base=[18.5,30.8,GAMMA,13,30,ALPHA_REAL]
-    Yb=crossing(trajectory(*base[:2],base[2],base[3],base[4],KH,base[5],DELTA_REAL)) or T_MAX
-    rng=np.random.default_rng(7); Nv=2000
-    total_var=None
-    # full random sample for total variance
-    Xs=np.column_stack([rng.uniform(lo,hi,Nv) for lo,hi in problem['bounds']])
-    Yall=np.array([crossing(trajectory(x[0],x[1],x[2],x[3],x[4],KH,x[5],DELTA_REAL)) or T_MAX for x in Xs])
-    Vt=np.var(Yall)
-    for j,nm in enumerate(problem['names']):
-        Xf=np.tile(np.array(base),(Nv,1))
-        Xf[:,j]=rng.uniform(*problem['bounds'][j],Nv)
-        Yj=np.array([crossing(trajectory(x[0],x[1],x[2],x[3],x[4],KH,x[5],DELTA_REAL)) or T_MAX for x in Xf])
-        print(f"  {nm:>6}: V_i/V_total ~ {np.var(Yj)/Vt:.3f}")
-
-# ============ E) Degradation-rate sensitivity (R4) ============
-print("\n[E] SENSITIVITY OF PROJECTED YEAR TO DEGRADATION RATES")
+# ============ D) Degradation-rate sensitivity ============
+print("\n[D] SENSITIVITY OF PROJECTED YEAR TO DEGRADATION RATES")
 print(f"{'alpha (kPa/yr)':>15}{'delta (deg/yr)':>16}{'t* (yr)':>9}{'year':>8}")
 for fa in [0.5,0.75,1.0,1.25,1.5]:
     a=ALPHA_REAL*fa; d=DELTA_REAL*fa
     Tp=crossing(trajectory(C2017,PHI2017,GAMMA,Z0,B0,KH,a,d))
     yr=f"{2017+Tp:.1f}" if Tp else ">2029"
     print(f"{a:>15.2f}{d:>16.3f}{(Tp if Tp else float('nan')):>9.2f}{yr:>8}")
-print("  -> the projected year scales inversely with the assumed rates: the dominant")
-print("     epistemic driver, as R4 anticipated. Reported openly in the revision.")
+print("  -> the projected year scales inversely with the assumed rates, which control")
+print("     the timing of the projected crossing.")
 
 # ---------------- figures ----------------
-plt.rcParams.update({"figure.dpi":140,"font.size":9})
+plt.rcParams.update({"figure.dpi":150,"savefig.dpi":300,"font.size":9})
 fig,ax=plt.subplots(figsize=(6.5,3.8))
 sig=[r[0] for r in noise_rows]; rs=[r[3] for r in noise_rows]; bn=[r[1] for r in noise_rows]
-ax.plot(sig,rs,"o-",color="#1f3b73"); ax.set_xlabel("observation noise sigma"); ax.set_ylabel("crossing-time residual std (yr)")
+ax.plot(sig,rs,"o-",color="#1f3b73"); ax.set_xlabel("Observation-noise level \u03c3 (FS units)"); ax.set_ylabel("Crossing-time residual std (yr)")
 for x,y,n in zip(sig,rs,bn): ax.annotate(f"n={n}",(x,y),textcoords="offset points",xytext=(0,6),fontsize=8)
-ax.set_title("Sensitivity to observation noise (best CV degree annotated)")
+
+ax.margins(x=0.06,y=0.14)
 fig.tight_layout(); fig.savefig("figA_noise.png"); plt.close()
 
 fig,ax=plt.subplots(figsize=(6.5,3.8))
 Ns=[c[0] for c in conv]; sds=[c[2] for c in conv]
-ax.plot(Ns,sds,"s-",color="#b3251f"); ax.set_xlabel("N (Monte Carlo samples)"); ax.set_ylabel("run-to-run std of mean t* (yr)")
-ax.set_title("Monte Carlo convergence"); ax.axvline(1000,ls="--",color="green")
+ax.plot(Ns,sds,"s-",color="#b3251f"); ax.set_xlabel("N (Monte Carlo samples)"); ax.set_ylabel("Run-to-run std of mean projected time (yr)")
+ax.axvline(1000,ls="--",color="green")
 fig.tight_layout(); fig.savefig("figC_convergence.png"); plt.close()
 
 fig,ax=plt.subplots(figsize=(6.5,3.8))
 fas=[0.5,0.75,1.0,1.25,1.5]
 ts=[crossing(trajectory(C2017,PHI2017,GAMMA,Z0,B0,KH,ALPHA_REAL*f,DELTA_REAL*f)) for f in fas]
-ax.plot([ALPHA_REAL*f for f in fas],[2017+x for x in ts],"o-",color="#1f6b45")
-ax.axhline(2021.6,ls="--",color="red"); ax.text(1.0,2021.7,"documented failure (Aug 2021)",color="red",fontsize=8)
-ax.set_xlabel("cohesion degradation rate alpha (kPa/yr)"); ax.set_ylabel("projected critical year")
-ax.set_title("Projected year vs degradation rate")
+ax.plot(fas,[2017+x for x in ts],"o-",color="#1f6b45",lw=2)
+ax.axhline(2021.6,ls="--",color="red"); ax.text(1.02,2021.33,"documented failure (Aug 2021)",color="red",fontsize=8)
+ax.set_ylim(2017.9,2022.1); ax.set_xticks(fas)
+ax.set_xlabel("Rate multiplier applied to both \u03b1 and \u03b4 (1.0 = field-implied 1.60 kPa/yr, 2.375\u00b0/yr)")
+ax.set_ylabel("Projected critical year")
+
 fig.tight_layout(); fig.savefig("figE_rates.png"); plt.close()
 print("\nFigures: figA_noise.png, figC_convergence.png, figE_rates.png")

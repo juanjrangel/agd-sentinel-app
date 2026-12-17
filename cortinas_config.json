@@ -28,15 +28,27 @@
   "rho_documented_range": [
    -0.5,
    -0.7
+  ],
+  "c0_std_kPa": 3.0,
+  "phi0_std_deg": 2.5,
+  "c0_truncation_kPa": [
+   10,
+   30
+  ],
+  "phi0_truncation_deg": [
+   20,
+   40
   ]
  },
  "seeds": {
   "master_run": 42,
-  "reviewer_analyses": 7,
-  "missing_analyses": 11,
-  "agd_corrected_supplementary": 2026,
-  "deterioration_laws": "deterministic"
+  "sensitivity_analyses": 7,
+  "sobol_analysis": 7,
+  "verification_analyses": 11,
+  "supplementary_analyses": 2026,
+  "deterioration_laws": "deterministic",
+  "field_evidence_figure": "deterministic"
  },
  "note_geometry": "z_reference_m is the model failure-surface depth (2021 surface ~13 m), sampled over z_m; NOT the specimen sampling depth in the CSV.",
- "note_rates": "Field-implied from measured 2017->2021 states; matches revised manuscript Section 2.3."
+ "note_rates": "Field-implied from the measured 2017->2021 states (manuscript Section 2.3)."
 }

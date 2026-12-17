@@ -1,5 +1,5 @@
 """
-Alternative deterioration laws (R4-8): linear, exponential, power-law (accelerating),
+Alternative deterioration laws: linear, exponential, power-law (accelerating),
 ALL calibrated to pass through the two measured states (2017: c=18.5,phi=30.8 ->
 2021: c=12.1, phi=21.3). Compare FS=1.0 crossing of each law. Seed-free (deterministic).
 """
@@ -48,9 +48,10 @@ for n,(c,p) in laws.items():
     assert abs(c[0]-C0)<1e-9 and abs(c[i4]-C1)<0.02, n
 print("calibration check: all laws pass through both measured states  OK")
 
-plt.rcParams.update({"figure.dpi":150,"font.size":9})
+plt.rcParams.update({"figure.dpi":150,"savefig.dpi":300,"font.size":9})
 fig,ax=plt.subplots(figsize=(6.8,4.2))
-cols={"Linear":"#1f6b45","Exponential":"#1f3b73","Power (p = 2, accelerating)":"#b3251f"}
+cols={"Linear":"#1f6b45","Exponential":"#1f3b73","Power (p = 2, accelerating)":"#b3251f",
+      "Power (p = 0.5, decelerating)":"#b8860b"}
 for n,(fs,T) in res.items():
     ax.plot(2017+t,fs,color=cols[n],lw=2,label=f"{n}  (crossing {2017+T:.1f})")
     ax.plot(2017+T,1.0,"o",color=cols[n],ms=6)
@@ -64,7 +65,7 @@ ax.annotate("measured 2017",(2017,FS(C0,PHI0,GAMMA,Z,B)),textcoords="offset poin
 ax.annotate("measured 2021",(2021,FS(C1,PHI1,GAMMA,Z,B)),textcoords="offset points",xytext=(8,-12),fontsize=8)
 ax.set_xlim(2016.8,2025);ax.set_ylim(0.55,1.45)
 ax.set_xlabel("Year");ax.set_ylabel("Factor of Safety (static)")
-ax.set_title("Structural uncertainty: alternative deterioration laws, same calibration")
+
 ax.legend(fontsize=8,loc="lower left")
 fig.tight_layout();fig.savefig("fig_laws.png");plt.close()
 print("fig_laws.png written")
